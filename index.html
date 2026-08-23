@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestionnaire AvioliStream</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #14171c;
+    --panel-2: #1b1f26;
+    --line: #262b33;
+    --red: #E50914;
+    --red-dim: #7a0710;
+    --text: #eef0f2;
+    --text-dim: #8a919c;
+    --green: #22c55e;
+    --amber: #f5a524;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: 60px;
+  }
+  .mono { font-family: "SF Mono", "Menlo", "Consolas", monospace; }
+  header {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(11,13,16,0.92);
+    backdrop-filter: blur(8px);
+  }
+  header h1 {
+    font-size: 17px;
+    margin: 0 0 2px;
+    letter-spacing: 0.2px;
+  }
+  header h1 .accent { color: var(--red); }
+  header p { margin: 0; font-size: 12.5px; color: var(--text-dim); }
+
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 14px;
+    margin: 0 0 14px;
+    display: flex; align-items: center; gap: 8px;
+    color: var(--text);
+  }
+  .card h2 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
+
+  label { display: block; font-size: 12px; color: var(--text-dim); margin: 12px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input, select {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 11px 12px;
+    border-radius: 9px;
+    font-size: 14.5px;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--red); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .price-line {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line);
+  }
+  .price-line .amount { font-size: 22px; font-weight: 600; }
+  .price-line .amount .cur { font-size: 12px; color: var(--text-dim); font-weight: 400; margin-left: 3px; }
+
+  button.primary {
+    width: 100%; margin-top: 16px;
+    background: var(--red); color: white; border: none;
+    padding: 13px; border-radius: 9px; font-size: 14.5px; font-weight: 600;
+    cursor: pointer;
+  }
+  button.primary:disabled { opacity: 0.5; cursor: default; }
+  button.primary:active { transform: scale(0.99); }
+
+  button.ghost {
+    background: transparent; border: 1px solid var(--line); color: var(--text);
+    padding: 8px 12px; border-radius: 8px; font-size: 12.5px; cursor: pointer;
+  }
+  button.ghost:hover { border-color: var(--red); }
+  button.danger { color: #f87171; border-color: #3a2020; }
+
+  .result {
+    margin-top: 16px; padding: 14px; border-radius: 10px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    font-size: 13.5px; line-height: 1.6; white-space: pre-wrap;
+  }
+  .result.err { border-color: var(--red-dim); color: #f87171; white-space: normal; }
+  .wa-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #25D366; color: #04210f; text-decoration: none;
+    padding: 11px 16px; border-radius: 9px; font-weight: 600; font-size: 13.5px;
+    margin-top: 12px;
+  }
+
+  .acc { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+  .acc-head {
+    padding: 12px 14px; background: var(--panel-2);
+    display: flex; justify-content: space-between; align-items: center;
+    cursor: pointer;
+  }
+  .acc-head .name { font-weight: 600; font-size: 14px; }
+  .acc-head .meta { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+  .badge {
+    font-size: 10.5px; padding: 3px 8px; border-radius: 20px;
+    background: rgba(229,9,20,0.15); color: #ff6b73; font-weight: 600;
+  }
+  .badge.pv { background: rgba(0,168,225,0.15); color: #5ec8f2; }
+  .acc-body { padding: 4px 0; display: none; }
+  .acc-body.open { display: block; }
+  .profile-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px;
+    gap: 10px;
+  }
+  .profile-row .who { flex: 1; }
+  .profile-row .who .n { font-weight: 500; }
+  .profile-row .who .d { font-size: 11.5px; color: var(--text-dim); margin-top: 1px; }
+  .profile-row .empty { color: var(--text-dim); font-style: italic; }
+  .pin-tag {
+    font-size: 11px; padding: 2px 7px; border-radius: 6px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--text-dim);
+  }
+
+  .order-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 0; border-top: 1px solid var(--line); font-size: 13px;
+    gap: 10px;
+  }
+  .order-row .who { min-width: 0; flex: 1; }
+  .order-row .who .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .order-actions {
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  .order-actions .ghost { white-space: nowrap; }
+  .order-row:first-child { border-top: none; }
+  .order-row .who .d { font-size: 11.5px; color: var(--text-dim); margin-top: 1px; }
+  .exp-tag { font-size: 11.5px; padding: 3px 9px; border-radius: 20px; font-weight: 600; }
+  .exp-tag.ok { background: rgba(34,197,94,0.15); color: var(--green); }
+  .exp-tag.soon { background: rgba(245,165,36,0.15); color: var(--amber); }
+  .exp-tag.late { background: rgba(229,9,20,0.15); color: #ff6b73; }
+
+  .empty-state { text-align: center; padding: 30px 10px; color: var(--text-dim); font-size: 13px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    padding: 10px 18px; border-radius: 30px; font-size: 13px; z-index: 100;
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+
+  .new-acc-form { padding: 14px; border-top: 1px dashed var(--line); }
+
+  .stats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin-top: 14px;
+  }
+  .stat {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 13px 14px;
+  }
+  .stat .label { font-size: 11px; color: var(--text-dim); margin-bottom: 5px; }
+  .stat .value { font-size: 20px; font-weight: 700; }
+  .stat .value .cur { font-size: 11px; color: var(--text-dim); font-weight: 400; }
+  .stat.warn .value { color: var(--amber); }
+  .stat.money .value { color: var(--green); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Gestionnaire <span class="accent">Aviolistream</span></h1>
+  <p>Attribution automatique de profils Netflix &amp; Prime Video</p>
+  <div class="stats">
+    <div class="stat">
+      <div class="label">Abonnements actifs</div>
+      <div class="value" id="stat-active">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">Profils disponibles</div>
+      <div class="value" id="stat-free">—</div>
+    </div>
+    <div class="stat warn">
+      <div class="label">Expirent sous 3 jours</div>
+      <div class="value" id="stat-soon">—</div>
+    </div>
+    <div class="stat money">
+      <div class="label">Revenu cumulé (ce mois)</div>
+      <div class="value" id="stat-revenue">— <span class="cur">FCFA</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- NOUVELLE COMMANDE -->
+  <section class="card">
+    <h2><span class="dot"></span>Nouvelle commande</h2>
+
+    <label for="f-name">Nom du client</label>
+    <input id="f-name" type="text" placeholder="Ex : Olivier">
+
+    <label for="f-phone">Numéro de téléphone client</label>
+    <input id="f-phone" type="tel" placeholder="Ex : +229 0162961602">
+
+    <div class="row2">
+      <div>
+        <label for="f-platform">Plateforme</label>
+        <select id="f-platform"></select>
+      </div>
+      <div>
+        <label for="f-formule">Formule</label>
+        <select id="f-formule"></select>
+      </div>
+    </div>
+
+    <label for="f-account">Comptes</label>
+    <select id="f-account"></select>
+
+    <label for="f-duree">Durée</label>
+    <select id="f-duree"></select>
+
+    <div class="price-line">
+      <span style="color:var(--text-dim); font-size:13px;">Total à payer</span>
+      <span class="amount" id="f-price">— <span class="cur">FCFA</span></span>
+    </div>
+
+    <button class="primary" id="f-submit">Créer la commande</button>
+
+    <div id="f-result"></div>
+  </section>
+
+  <!-- INVENTAIRE DES COMPTES -->
+  <section class="card">
+    <h2><span class="dot"></span>Inventaire des comptes</h2>
+    <div id="accounts-list"><div class="empty-state">Chargement…</div></div>
+    <button class="ghost" id="show-new-acc" style="margin-top:10px;">+ Ajouter un compte</button>
+    <div class="new-acc-form" id="new-acc-form" style="display:none;">
+      <label>Plateforme</label>
+      <select id="na-platform"><option value="Netflix">Netflix</option><option value="Prime Video">Prime Video</option></select>
+      <label>Nombre de profils</label>
+      <input id="na-count" type="number" value="5" min="1" max="10">
+      <label>Email de connexion</label>
+      <input id="na-email" type="email" placeholder="compte@gmail.com">
+      <label>Mot de passe (Prime Video uniquement)</label>
+      <input id="na-password" type="text" placeholder="Optionnel">
+      <button class="primary" id="na-submit">Ajouter le compte</button>
+    </div>
+  </section>
+
+  <!-- COMMANDES EN COURS -->
+  <section class="card">
+    <h2><span class="dot"></span>Commandes en cours</h2>
+    <div id="orders-list"><div class="empty-state">Chargement…</div></div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = "https://jwrbwpevnvgrojqrxfhm.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3cmJ3cGV2bnZncm9qcXJ4ZmhtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMzODY1MzQsImV4cCI6MjA5ODk2MjUzNH0.NX_dUKiehn2R7ua63_bxdb1bioDf7dmYsJFqFkKBk5I";
+const MANUAL_ORDER_URL = `${SUPABASE_URL}/functions/v1/manual-order`;
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const PRICING = {
+  "Netflix": {
+    "Netflix Standard": { "1 mois": 1999, "2 mois": 3499, "3 mois": 4999 },
+    "Netflix Premium":  { "1 mois": 2599, "2 mois": 4499, "3 mois": 6499 },
+  },
+  "Prime Video": {
+    "Prime Video Standard": { "1 mois": 1099, "2 mois": 1799, "3 mois": 2699 },
+    "Prime Video Premium":  { "1 mois": 1999, "2 mois": 3499, "3 mois": 4999 },
+    "Prime Video Global":   { "1 mois": 3099, "2 mois": 5699, "3 mois": 7999 },
+  },
+};
+
+const fmt = (n) => new Intl.NumberFormat("fr-FR").format(n);
+const toast = (msg) => {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+};
+
+// ---------- Formulaire nouvelle commande ----------
+
+const platformSel = document.getElementById("f-platform");
+const formuleSel = document.getElementById("f-formule");
+const accountSel = document.getElementById("f-account");
+const dureeSel = document.getElementById("f-duree");
+const priceEl = document.getElementById("f-price");
+
+let ACCOUNTS = [];
+
+function refreshAccounts() {
+  const platform = platformSel.value;
+  accountSel.innerHTML = "";
+  const eligible = ACCOUNTS.filter(a => a.platform === platform && a.profiles.some(p => !p.clientName));
+  if (eligible.length === 0) {
+    const o = document.createElement("option");
+    o.value = ""; o.textContent = "Aucun compte avec profil libre";
+    accountSel.appendChild(o);
+    return;
+  }
+  eligible.forEach(a => {
+    const free = a.profiles.filter(p => !p.clientName).length;
+    const o = document.createElement("option");
+    o.value = a.label;
+    o.textContent = `${a.label} (${a.email || "sans email"}) — ${free} libre${free > 1 ? "s" : ""}`;
+    accountSel.appendChild(o);
+  });
+}
+
+Object.keys(PRICING).forEach((p) => {
+  const o = document.createElement("option");
+  o.value = p; o.textContent = p;
+  platformSel.appendChild(o);
+});
+
+function refreshFormules() {
+  formuleSel.innerHTML = "";
+  Object.keys(PRICING[platformSel.value]).forEach((f) => {
+    const o = document.createElement("option");
+    o.value = f; o.textContent = f;
+    formuleSel.appendChild(o);
+  });
+  refreshDurees();
+}
+function refreshDurees() {
+  dureeSel.innerHTML = "";
+  Object.keys(PRICING[platformSel.value][formuleSel.value]).forEach((d) => {
+    const o = document.createElement("option");
+    o.value = d; o.textContent = d;
+    dureeSel.appendChild(o);
+  });
+  refreshPrice();
+}
+function refreshPrice() {
+  const price = PRICING[platformSel.value][formuleSel.value][dureeSel.value];
+  priceEl.innerHTML = `${fmt(price)} <span class="cur">FCFA</span>`;
+}
+
+platformSel.addEventListener("change", () => { refreshFormules(); refreshAccounts(); });
+formuleSel.addEventListener("change", refreshDurees);
+dureeSel.addEventListener("change", refreshPrice);
+refreshFormules();
+
+document.getElementById("f-submit").addEventListener("click", async () => {
+  const name = document.getElementById("f-name").value.trim();
+  const phone = document.getElementById("f-phone").value.trim();
+  const resultEl = document.getElementById("f-result");
+  resultEl.innerHTML = "";
+
+  if (!name || !phone) {
+    resultEl.innerHTML = `<div class="result err">Merci de renseigner le nom et le téléphone du client.</div>`;
+    return;
+  }
+
+  const btn = document.getElementById("f-submit");
+  btn.disabled = true; btn.textContent = "Traitement…";
+
+  const service = formuleSel.value;
+  const platform = platformSel.value;
+  const duration = dureeSel.value;
+  const price = PRICING[platform][service][duration];
+
+  try {
+    const res = await fetch(MANUAL_ORDER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customer_name: name, customer_phone: phone, platform, service, duration, price, account_label: accountSel.value || null }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      resultEl.innerHTML = `<div class="result err">${data.error || "Erreur inconnue"}</div>`;
+      return;
+    }
+
+    const a = data.assignment;
+    const waNumber = phone.replace(/\D/g, "");
+    const waLink = `https://wa.me/${waNumber}?text=${encodeURIComponent(data.waMessage)}`;
+
+    resultEl.innerHTML = `
+      <div class="result">${data.isRenewal ? "🔄 Renouvellement" : "✅ Nouvelle attribution"} — compte <b>${a.accountLabel}</b>, ${data.profileLabel}
+Code PIN : <b>${a.pin}</b>
+Expire le : <b>${new Date(a.expiry).toLocaleDateString("fr-FR")}</b></div>
+      <a class="wa-btn" href="${waLink}" target="_blank" rel="noopener">Envoyer sur WhatsApp →</a>
+    `;
+    document.getElementById("f-name").value = "";
+    document.getElementById("f-phone").value = "";
+    loadAccounts();
+    loadOrders();
+  } catch (e) {
+    resultEl.innerHTML = `<div class="result err">Erreur réseau — réessaie dans un instant.</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "Créer la commande";
+  }
+});
+
+// ---------- Inventaire des comptes ----------
+
+async function loadAccounts() {
+  const el = document.getElementById("accounts-list");
+  const { data, error } = await supabase.from("kv_store").select("value").eq("key", "gs_accounts").single();
+  if (error || !data) { el.innerHTML = `<div class="empty-state">Impossible de charger les comptes.</div>`; return; }
+
+  const accounts = data.value || [];
+  ACCOUNTS = accounts;
+  refreshAccounts();
+  if (accounts.length === 0) { el.innerHTML = `<div class="empty-state">Aucun compte pour l'instant.</div>`; return; }
+
+  el.innerHTML = accounts.map((acc, accIdx) => {
+    const occupied = acc.profiles.filter(p => p.clientName).length;
+    const total = acc.profiles.length;
+    const badgeClass = acc.platform === "Prime Video" ? "badge pv" : "badge";
+    const rows = acc.profiles.map((p, pIdx) => {
+      if (!p.clientName) {
+        return `<div class="profile-row"><span class="empty">Libre — profil ${pIdx + 1}</span></div>`;
+      }
+      const exp = p.expiry ? new Date(p.expiry).toLocaleDateString("fr-FR") : "—";
+      const second = p.clientName2
+        ? `<div class="d">+ ${p.clientName2} (partagé, même PIN)</div>`
+        : "";
+      return `
+        <div class="profile-row">
+          <div class="who">
+            <div class="n">${p.clientName}</div>
+            <div class="d">Expire le ${exp}${p.phone ? " · " + p.phone : ""}</div>
+            ${second}
+          </div>
+          ${p.pin ? `<span class="pin-tag mono">PIN ${p.pin}</span>` : ""}
+          <button class="ghost danger" data-clear="${accIdx}:${pIdx}">Vider</button>
+        </div>`;
+    }).join("");
+
+    return `
+      <div class="acc">
+        <div class="acc-head" data-toggle="${accIdx}">
+          <div>
+            <div class="name">${acc.label} <span class="${badgeClass}">${acc.platform}</span></div>
+            <div class="meta">${acc.email || "email non renseigné"}${acc.password ? " · mdp enregistré" : ""} · ${occupied}/${total} profils occupés</div>
+          </div>
+        </div>
+        <div class="acc-body" id="acc-body-${accIdx}">${rows}</div>
+      </div>`;
+  }).join("");
+
+  el.querySelectorAll("[data-toggle]").forEach(h => {
+    h.addEventListener("click", () => {
+      document.getElementById(`acc-body-${h.dataset.toggle}`).classList.toggle("open");
+    });
+  });
+
+  el.querySelectorAll("[data-clear]").forEach(b => {
+    b.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!confirm("Vider ce profil ? Le client redeviendra invisible et le profil sera réattribuable.")) return;
+      const [accIdx, pIdx] = b.dataset.clear.split(":").map(Number);
+      accounts[accIdx].profiles[pIdx] = { phone: null, expiry: null, clientName: null, phone2: null, expiry2: null, clientName2: null, pin: null, capacity: null };
+      const { error } = await supabase.from("kv_store").update({ value: accounts, updated_at: new Date().toISOString() }).eq("key", "gs_accounts");
+      if (error) { toast("Erreur lors de la suppression"); return; }
+      toast("Profil vidé");
+      loadAccounts();
+    });
+  });
+}
+
+document.getElementById("show-new-acc").addEventListener("click", () => {
+  const f = document.getElementById("new-acc-form");
+  f.style.display = f.style.display === "none" ? "block" : "none";
+});
+
+document.getElementById("na-submit").addEventListener("click", async () => {
+  const platform = document.getElementById("na-platform").value;
+  const count = parseInt(document.getElementById("na-count").value, 10) || 5;
+  const email = document.getElementById("na-email").value.trim();
+  const password = document.getElementById("na-password").value.trim();
+  if (!email) { toast("Renseigne l'email du compte"); return; }
+
+  const label = email.split("@")[0];
+  const { data } = await supabase.from("kv_store").select("value").eq("key", "gs_accounts").single();
+  const accounts = data.value || [];
+  accounts.push({
+    id: Math.random().toString(36).slice(2, 9),
+    brand: "AvioliStream",
+    label, platform, email,
+    password: password || null,
+    profiles: Array.from({ length: count }, () => ({ phone: null, expiry: null, clientName: null })),
+  });
+  const { error } = await supabase.from("kv_store").update({ value: accounts, updated_at: new Date().toISOString() }).eq("key", "gs_accounts");
+  if (error) { toast("Erreur lors de l'ajout"); return; }
+  toast("Compte ajouté");
+  document.getElementById("na-email").value = "";
+  document.getElementById("na-password").value = "";
+  document.getElementById("new-acc-form").style.display = "none";
+  loadAccounts();
+});
+
+// ---------- Commandes en cours ----------
+
+async function loadOrders() {
+  const el = document.getElementById("orders-list");
+  const { data, error } = await supabase.from("kv_store").select("value").eq("key", "gs_orders").single();
+  if (error || !data) { el.innerHTML = `<div class="empty-state">Impossible de charger les commandes.</div>`; return; }
+
+  const allOrders = data.value || [];
+  let orders = allOrders.filter(o => o.expiry);
+  orders.sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+  orders = orders.slice(0, 30);
+
+  if (orders.length === 0) { el.innerHTML = `<div class="empty-state">Aucune commande pour l'instant.</div>`; return; }
+
+  const now = new Date();
+  el.innerHTML = orders.map(o => {
+    const exp = new Date(o.expiry);
+    const days = Math.ceil((exp - now) / 86400000);
+    let tagClass = "ok", tagText = `${days} j`;
+    if (days < 0) { tagClass = "late"; tagText = "Expiré"; }
+    else if (days <= 3) { tagClass = "soon"; tagText = `${days} j`; }
+
+    return `
+      <div class="order-row">
+        <div class="who">
+          <div class="n">${o.client || "—"} ${o.renewal ? "🔄" : ""}</div>
+          <div class="d">${o.platform} · ${o.accountLabel || ""}${o.profileIndex ? " · profil " + o.profileIndex : ""}</div>
+        </div>
+        <div class="order-actions">
+          <span class="exp-tag ${tagClass}">${tagText}</span>
+          <button class="ghost danger" data-del-order="${o.id}">Supprimer</button>
+        </div>
+      </div>`;
+  }).join("");
+
+  el.querySelectorAll("[data-del-order]").forEach(b => {
+    b.addEventListener("click", async () => {
+      if (!confirm("Supprimer cette commande ? Le profil correspondant redeviendra disponible.")) return;
+      const orderId = b.dataset.delOrder;
+      const order = allOrders.find(o => o.id === orderId);
+      if (!order) return;
+
+      // 1. Vider le profil correspondant dans gs_accounts (comme le bouton "Vider")
+      const { data: accData } = await supabase.from("kv_store").select("value").eq("key", "gs_accounts").single();
+      const accounts = accData?.value || [];
+      const account = accounts.find(a => a.label === order.accountLabel && a.platform === order.platform);
+      if (account && order.profileIndex) {
+        const slot = account.profiles[order.profileIndex - 1];
+        if (slot) {
+          if (order.role === "secondary") {
+            slot.clientName2 = null; slot.phone2 = null; slot.expiry2 = null;
+          } else {
+            slot.clientName = null; slot.phone = null; slot.expiry = null;
+            if (!slot.clientName2) { slot.pin = null; slot.capacity = null; }
+          }
+        }
+        await supabase.from("kv_store").update({ value: accounts, updated_at: new Date().toISOString() }).eq("key", "gs_accounts");
+      }
+
+      // 2. Retirer la commande de l'historique gs_orders
+      const remaining = allOrders.filter(o => o.id !== orderId);
+      await supabase.from("kv_store").update({ value: remaining, updated_at: new Date().toISOString() }).eq("key", "gs_orders");
+
+      // 3. Annuler la commande liée dans la table orders pour qu'elle sorte du revenu cumulé
+      if (order.orderReference) {
+        await supabase.from("orders").update({ status: "annulee" }).eq("reference", order.orderReference);
+      }
+
+      toast("Commande supprimée");
+      loadAccounts();
+      loadOrders();
+      loadStats();
+    });
+  });
+}
+
+loadAccounts();
+loadOrders();
+loadStats();
+
+// ---------- Statistiques d'en-tête ----------
+
+async function loadStats() {
+  const { data: accData } = await supabase.from("kv_store").select("value").eq("key", "gs_accounts").single();
+  const accounts = accData?.value || [];
+
+  let active = 0, free = 0, soon = 0;
+  const now = new Date();
+
+  accounts.forEach(acc => {
+    acc.profiles.forEach(p => {
+      // Place primaire
+      if (p.clientName) {
+        active++;
+        if (p.expiry) {
+          const days = Math.ceil((new Date(p.expiry) - now) / 86400000);
+          if (days >= 0 && days <= 3) soon++;
+        }
+      } else {
+        free++;
+      }
+      // Place secondaire (profils partagés Standard)
+      if (p.capacity === 2) {
+        if (p.clientName2) {
+          active++;
+          if (p.expiry2) {
+            const days = Math.ceil((new Date(p.expiry2) - now) / 86400000);
+            if (days >= 0 && days <= 3) soon++;
+          }
+        } else if (p.clientName) {
+          // place secondaire libre sur un profil partagé déjà entamé
+          free++;
+        }
+      }
+    });
+  });
+
+  document.getElementById("stat-active").textContent = active;
+  document.getElementById("stat-free").textContent = free;
+  document.getElementById("stat-soon").textContent = soon;
+
+  // Revenu cumulé du mois en cours (commandes payées, FedaPay + manuelles)
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const { data: ordersData } = await supabase
+    .from("orders")
+    .select("total")
+    .eq("status", "payee")
+    .gte("created_at", startOfMonth);
+
+  const revenue = (ordersData || []).reduce((sum, o) => sum + (o.total || 0), 0);
+  document.getElementById("stat-revenue").innerHTML = `${fmt(revenue)} <span class="cur">FCFA</span>`;
+}
+</script>
+
+</body>
+</html>
