@@ -198,7 +198,7 @@
       <div class="value" id="stat-free">—</div>
     </div>
     <div class="stat warn">
-      <div class="label">Expirent sous 3 jours</div>
+      <div class="label">Expirent sous 2 jours</div>
       <div class="value" id="stat-soon">—</div>
     </div>
     <div class="stat money">
@@ -528,6 +528,22 @@ async function loadOrders() {
 
   const allOrders = data.value || [];
   let orders = allOrders.filter(o => o.expiry);
+
+  // Masque une commande expirée dès que le client s'est réabonné (une commande plus récente
+  // existe pour le même client et la même plateforme, ou pour le même profil) : le réabonnement prend sa place.
+  const normClient = (o) => String(o.client || "").trim().toLowerCase();
+  const slotKey = (o) => `${o.accountLabel || ""}|${o.profileIndex || ""}|${o.role || "primary"}`;
+  const nowForFilter = new Date();
+  orders = orders.filter(o => {
+    if (new Date(o.expiry) >= nowForFilter) return true;
+    const renewed = allOrders.some(o2 =>
+      o2.id !== o.id && o2.expiry && new Date(o2.expiry) > new Date(o.expiry) &&
+      ((normClient(o2) && normClient(o2) === normClient(o) && o2.platform === o.platform) ||
+       (o.accountLabel && o.profileIndex && slotKey(o2) === slotKey(o)))
+    );
+    return !renewed;
+  });
+
   orders.sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
   orders = orders.slice(0, 30);
 
@@ -539,7 +555,7 @@ async function loadOrders() {
     const days = Math.ceil((exp - now) / 86400000);
     let tagClass = "ok", tagText = `${days} j`;
     if (days < 0) { tagClass = "late"; tagText = "Expiré"; }
-    else if (days <= 3) { tagClass = "soon"; tagText = `${days} j`; }
+    else if (days <= 2) { tagClass = "soon"; tagText = `${days} j`; }
 
     return `
       <div class="order-row">
@@ -615,7 +631,7 @@ async function loadStats() {
         active++;
         if (p.expiry) {
           const days = Math.ceil((new Date(p.expiry) - now) / 86400000);
-          if (days >= 0 && days <= 3) soon++;
+          if (days >= 0 && days <= 2) soon++;
         }
       } else {
         free++;
@@ -626,7 +642,7 @@ async function loadStats() {
           active++;
           if (p.expiry2) {
             const days = Math.ceil((new Date(p.expiry2) - now) / 86400000);
-            if (days >= 0 && days <= 3) soon++;
+            if (days >= 0 && days <= 2) soon++;
           }
         } else if (p.clientName) {
           // place secondaire libre sur un profil partagé déjà entamé
