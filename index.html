@@ -304,6 +304,11 @@ const toast = (msg) => {
   setTimeout(() => t.classList.remove("show"), 2200);
 };
 
+// Jours restants en jours CALENDAIRES (heure du Bénin, UTC+1) : un abonnement qui expire
+// après-demain (n'importe quelle heure) compte pour "2 j", sans attendre qu'il reste 48 h.
+const dayKey = (d) => Math.floor((new Date(d).getTime() + 3600000) / 86400000);
+const daysLeft = (expiry, now = new Date()) => dayKey(expiry) - dayKey(now);
+
 // ---------- Formulaire nouvelle commande ----------
 
 const platformSel = document.getElementById("f-platform");
@@ -552,7 +557,7 @@ async function loadOrders() {
   const now = new Date();
   el.innerHTML = orders.map(o => {
     const exp = new Date(o.expiry);
-    const days = Math.ceil((exp - now) / 86400000);
+    const days = daysLeft(exp, now);
     let tagClass = "ok", tagText = `${days} j`;
     if (days < 0) { tagClass = "late"; tagText = "Expiré"; }
     else if (days <= 2) { tagClass = "soon"; tagText = `${days} j`; }
@@ -630,7 +635,7 @@ async function loadStats() {
       if (p.clientName) {
         active++;
         if (p.expiry) {
-          const days = Math.ceil((new Date(p.expiry) - now) / 86400000);
+          const days = daysLeft(p.expiry, now);
           if (days >= 0 && days <= 2) soon++;
         }
       } else {
@@ -641,7 +646,7 @@ async function loadStats() {
         if (p.clientName2) {
           active++;
           if (p.expiry2) {
-            const days = Math.ceil((new Date(p.expiry2) - now) / 86400000);
+            const days = daysLeft(p.expiry2, now);
             if (days >= 0 && days <= 2) soon++;
           }
         } else if (p.clientName) {
